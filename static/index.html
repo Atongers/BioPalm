@@ -3,208 +3,847 @@
 <head>
   <meta charset="UTF-8" />
   <meta name="viewport" content="width=device-width, initial-scale=1.0" />
-  <title>BioPalm Auth — Prototype Tester</title>
+  <title>BioPalm Auth — Contactless Palmprint &amp; Cross-Device Vault</title>
+  <link rel="preconnect" href="https://fonts.googleapis.com" />
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
+  <link
+    href="https://fonts.googleapis.com/css2?family=Cormorant+Infant:wght@600;700&family=JetBrains+Mono:wght@400;500;700&family=Plus+Jakarta+Sans:wght@400;500;600;700&display=swap"
+    rel="stylesheet"
+  />
   <link rel="stylesheet" href="/static/styles.css" />
 </head>
 <body>
-  <header class="topbar">
-    <div>
-      <h1>BioPalm Auth <span class="badge">Prototype</span></h1>
-      <p class="subtitle">6-Stage OpenCV Palmprint Pipeline &amp; Cross-Device Unlocker</p>
+  <a href="#main-content" class="skip-link visually-hidden">Langsung ke konten utama</a>
+
+  <!-- LAPTOP / DESKTOP TOPBAR (L01-L04) -->
+  <header class="laptop-topbar">
+    <div class="brand-lockup">
+      <div class="palm-logo palm-logo-sm" aria-hidden="true">
+        <img class="logo-palm" src="/static/assets/open-palm.svg" alt="" width="28" height="34" />
+        <img class="logo-leaf" src="/static/assets/palm-leaf.svg" alt="" width="10" height="12" />
+        <img class="logo-dot" src="/static/assets/strawberry-dot.svg" alt="" width="4" height="4" />
+      </div>
+      <div class="brand-copy">
+        <span class="brand-title">BioPalm Auth</span>
+        <span class="brand-subtitle">Contactless Classical CV &amp; Cross-Device Vault</span>
+      </div>
     </div>
-    <nav class="nav-links">
-      <a href="/docs" target="_blank" class="btn btn-secondary">Swagger / OpenAPI (/docs)</a>
-      <a href="/redoc" target="_blank" class="btn btn-secondary">ReDoc</a>
+
+    <nav class="laptop-nav" aria-label="Navigasi utama desktop">
+      <button type="button" class="nav-pill is-active" data-nav="workspace" aria-current="page">
+        Vault &amp; Scanner
+      </button>
+      <button type="button" class="nav-pill" data-nav="inspector">
+        CV Inspector
+      </button>
+      <button type="button" class="nav-pill" data-nav="settings">
+        Calibration &amp; Pakem
+      </button>
+      <button type="button" class="nav-pill" data-nav="enroll-history">
+        Enroll &amp; History
+      </button>
     </nav>
+
+    <div class="topbar-status">
+      <span id="topbar-user-pill" class="status-pill status-pill-neutral mono">1:N</span>
+      <span id="topbar-vault-pill" class="status-pill status-pill-warning">VAULT TERKUNCI</span>
+      <a href="/docs" target="_blank" rel="noopener" class="docs-link" title="OpenAPI Swagger Docs">/docs</a>
+    </div>
   </header>
 
-  <main class="grid-layout">
-    <!-- LAYAR 1: PALM SCANNER -->
-    <section class="card" id="screen-scanner">
-      <div class="card-header">
-        <h2>Layar 1 — Palm Scanner (Akuisisi &amp; ROI)</h2>
-        <span id="lighting-badge" class="pill pill-neutral">Belum ada citra</span>
+  <main id="main-content" class="app-shell" tabindex="-1">
+    <!-- GLOBAL STATUS / ERROR BANNER -->
+    <div id="error-banner" class="error-banner" role="alert" hidden></div>
+    <div id="live-announcer" class="visually-hidden" aria-live="polite"></div>
+
+    <!-- =========================================================
+         VIEW GROUP 1: WORKSPACE (Laptop: Scan + Home/Vault side-by-side)
+         Mobile: Separate Home (M01) and Scan (M02) tabs
+         ========================================================= -->
+    <div class="workspace-grid" id="workspace-grid">
+      <!-- MOBILE M01 HEADER -->
+      <div class="mobile-page-header only-mobile" data-mobile-for="home">
+        <p class="eyebrow">VAULT HUB</p>
+        <div class="mobile-brand-row">
+          <div class="palm-logo" aria-hidden="true">
+            <img class="logo-palm" src="/static/assets/open-palm.svg" alt="" width="28" height="34" />
+            <img class="logo-leaf" src="/static/assets/palm-leaf.svg" alt="" width="10" height="12" />
+            <img class="logo-dot" src="/static/assets/strawberry-dot.svg" alt="" width="4" height="4" />
+          </div>
+          <h1 class="display-title">BioPalm</h1>
+        </div>
+        <p class="header-subtitle">Your palm. Your permission.</p>
       </div>
 
-      <div class="camera-box">
-        <video id="webcam" autoplay playsinline muted></video>
-        <img id="upload-preview" alt="Preview unggahan" hidden />
-        <div class="roi-overlay" aria-hidden="true">
-          <div class="roi-frame">
-            <span>Posisikan Telapak Tangan di Kotak ROI</span>
+      <!-- MOBILE M02 HEADER -->
+      <div class="mobile-page-header only-mobile" data-mobile-for="scan" hidden>
+        <p class="eyebrow">CONTACTLESS CAPTURE</p>
+        <h1 class="display-title">Scan your palm</h1>
+        <p class="header-subtitle">No touch. Pakem ROI.</p>
+      </div>
+
+      <!-- LEFT COLUMN (L01) / MOBILE SCAN TAB (M02) -->
+      <section class="panel scanner-panel" id="view-scan" aria-labelledby="scanner-heading">
+        <div class="panel-header only-desktop">
+          <h1 id="scanner-heading" class="section-display-title">Palm Scanner (Akuisisi &amp; ROI Tahap 0)</h1>
+          <span id="lighting-badge" class="telemetry-outline mono">Belum ada citra · ROI: mediapipe</span>
+        </div>
+
+        <!-- Dark Camera Viewfinder (M02 & L01) -->
+        <div class="viewfinder-box" id="viewfinder-box">
+          <video id="webcam" autoplay playsinline muted hidden></video>
+          <img id="upload-preview" alt="Preview citra telapak tangan" hidden />
+
+          <!-- Subtle 3x3 Camera Grid -->
+          <div class="camera-grid" aria-hidden="true">
+            <span class="grid-v grid-v-1"></span>
+            <span class="grid-v grid-v-2"></span>
+            <span class="grid-h grid-h-1"></span>
+            <span class="grid-h grid-h-2"></span>
+          </div>
+
+          <!-- Top Telemetry Overlays -->
+          <div class="vf-top-bar">
+            <div class="vf-telemetry-stack">
+              <div class="vf-pill vf-pill-tint">
+                <span class="dot dot-primary"></span>
+                <span id="vf-lighting-text" class="mono">Lighting: Standby</span>
+              </div>
+              <div class="vf-pill vf-pill-secondary only-mobile-flex">
+                <span class="dot dot-dark"></span>
+                <span id="vf-valleys-text" class="mono">Finger Valleys: Ready</span>
+              </div>
+            </div>
+            <div class="vf-live-badge">
+              <span class="dot dot-primary"></span>
+              <span id="vf-source-badge">LIVE</span>
+            </div>
+          </div>
+
+          <!-- 5-Finger Alignment Guide + ROI Corners -->
+          <div class="vf-guide-layer" id="vf-guide-layer" aria-hidden="true">
+            <img class="roi-corner roi-tl" src="/static/assets/roi-corner.svg" alt="" width="22" height="22" />
+            <img class="roi-corner roi-tr" src="/static/assets/roi-corner.svg" alt="" width="22" height="22" />
+            <img class="roi-corner roi-bl" src="/static/assets/roi-corner.svg" alt="" width="22" height="22" />
+            <img class="roi-corner roi-br" src="/static/assets/roi-corner.svg" alt="" width="22" height="22" />
+
+            <div class="palm-guide-artwork">
+              <img class="hand-outline" src="/static/assets/hand-outline.svg" alt="" width="203" height="289" />
+              <img class="palm-creases" src="/static/assets/palm-creases.svg" alt="" width="88" height="83" />
+              <img class="valley-markers" src="/static/assets/valley-markers.svg" alt="" width="93" height="47" />
+              <img class="lock-pt pt-1" src="/static/assets/lock-point.svg" alt="" width="5" height="5" />
+              <img class="lock-pt pt-2" src="/static/assets/lock-point.svg" alt="" width="5" height="5" />
+              <img class="lock-pt pt-3" src="/static/assets/lock-point.svg" alt="" width="5" height="5" />
+              <img class="lock-pt pt-4" src="/static/assets/lock-point.svg" alt="" width="5" height="5" />
+            </div>
+
+            <div class="vf-roi-badge">
+              <span id="vf-roi-label">STAGE 0 · MEDIAPIPE ROI</span>
+            </div>
+          </div>
+
+          <!-- Bottom Mobile Quick Action Strip inside Viewfinder -->
+          <div class="vf-bottom-bar only-mobile-flex">
+            <button type="button" id="btn-mobile-capture-ready" class="vf-cta-pill">
+              Siap Capture / Verify
+            </button>
+            <div class="vf-quick-chips">
+              <button type="button" id="btn-mobile-inspect" class="vf-chip">Inspect 6 Tahap</button>
+              <button type="button" id="btn-mobile-webcam" class="vf-chip">Mulai Kamera</button>
+              <button type="button" id="btn-mobile-snap" class="vf-chip">Snapshot</button>
+            </div>
+          </div>
+        </div>
+
+        <!-- Mobile Camera Controls (Torch / Shutter / Upload) -->
+        <div class="mobile-camera-controls only-mobile-flex">
+          <div class="cam-ctrl-item">
+            <button type="button" id="btn-mobile-torch" class="icon-square-btn" aria-pressed="false" aria-label="Toggle lampu flash">
+              <img src="/static/assets/icon-torch.svg" alt="" width="21" height="21" />
+            </button>
+            <span id="mobile-torch-label" class="cam-ctrl-label">Torch off</span>
+          </div>
+
+          <button type="button" id="btn-mobile-shutter" class="shutter-btn" aria-label="Capture dan verifikasi telapak tangan">
+            <span class="shutter-inner">
+              <img src="/static/assets/icon-shutter-scan.svg" alt="" width="20" height="20" />
+            </span>
+          </button>
+
+          <div class="cam-ctrl-item">
+            <label for="file-input" class="icon-square-btn file-label" aria-label="Upload foto telapak tangan">
+              <img src="/static/assets/icon-gallery.svg" alt="" width="21" height="21" />
+            </label>
+            <span class="cam-ctrl-label">Upload Photo</span>
+          </div>
+        </div>
+
+        <!-- Laptop Camera Action Bar -->
+        <div class="laptop-cam-toolbar only-desktop-flex">
+          <button type="button" id="btn-start-cam" class="btn btn-outline">Mulai Webcam</button>
+          <button type="button" id="btn-stop-cam" class="btn btn-outline" disabled>Matikan Webcam</button>
+          <button type="button" id="btn-snap" class="btn btn-outline" disabled>Bekukan Snapshot</button>
+          <label class="btn btn-outline file-label">
+            Kamera HP (Native)
+            <input type="file" id="native-camera-input" accept="image/*" capture="environment" class="visually-hidden" />
+          </label>
+          <label class="btn btn-outline file-label">
+            Upload Gambar
+            <input type="file" id="file-input" accept="image/png,image/jpeg,image/webp" class="visually-hidden" />
+          </label>
+          <span id="source-indicator" class="hint-inline">Sumber: belum dipilih</span>
+        </div>
+
+        <!-- Quick Pakem Summary & Checkboxes (L01) -->
+        <div class="quick-pakem-box only-desktop-flex">
+          <div class="quick-pakem-pills">
+            <div class="meta-pill">
+              <span class="meta-pill-label">Crop:</span>
+              <span id="quick-crop-label" class="meta-pill-val">mediapipe (21 Landmarks AI + OpenCV 1-6)</span>
+            </div>
+            <div class="meta-pill meta-pill-accent">
+              <span class="meta-pill-label">Threshold:</span>
+              <span id="quick-threshold-label" class="meta-pill-val mono">80%</span>
+            </div>
+          </div>
+
+          <div class="quick-checkboxes">
+            <label class="checkbox-card" for="quick-use-blackhat">
+              <input type="checkbox" id="quick-use-blackhat" data-sync="use-blackhat" checked />
+              <span>Morphological Black-Hat (cahaya ekstrem)</span>
+            </label>
+            <label class="checkbox-card" for="quick-use-snapshot">
+              <input type="checkbox" id="quick-use-snapshot" data-sync="use-snapshot" />
+              <span>Pakai Snapshot Terakhir (uji ulang slider)</span>
+            </label>
+          </div>
+        </div>
+
+        <!-- 4 Pakem Action Buttons (L01 + shared) -->
+        <div class="pakem-action-row only-desktop-flex">
+          <button type="button" id="btn-inspect" class="btn btn-outline-primary">Inspect 6 Tahap</button>
+          <button type="button" id="btn-enroll" class="btn btn-outline-primary">Enroll Sampel (1/3: Posisi Normal)</button>
+          <button type="button" id="btn-enroll-reset" class="btn btn-outline">Reset Enroll</button>
+          <button type="button" id="btn-verify" class="btn btn-primary">Verify Palm</button>
+        </div>
+        <p id="enroll-wizard-hint" class="progress-caption only-desktop">
+          Progres 'user': 0/3 sampel tersimpan.
+        </p>
+      </section>
+
+      <!-- RIGHT COLUMN (L01) / MOBILE HOME TAB (M01) -->
+      <section class="home-vault-column" id="view-home" aria-label="Vault Hub dan Ringkasan Akses">
+        <!-- Mobile Active User Badge (M01) -->
+        <div class="card active-user-card only-mobile-flex">
+          <div class="active-user-left">
+            <span class="dot dot-primary"></span>
+            <div>
+              <div id="mobile-active-user-name" class="active-user-name">Belum ada user aktif</div>
+              <div class="active-user-sub">
+                <span id="mobile-active-sample-count" class="mono">0/3</span>
+                <span>Templates Active (Pakem)</span>
+              </div>
+            </div>
+          </div>
+          <img src="/static/assets/icon-shield-blue.svg" alt="" width="22" height="22" />
+        </div>
+
+        <!-- Laptop Dashboard Access & Auth Result Card (L01) -->
+        <article class="card only-desktop-block" id="desktop-auth-card">
+          <div class="card-head-row">
+            <h2 class="card-title">Dashboard Access &amp; Hasil Verifikasi</h2>
+            <span id="latency-badge" class="pill-badge mono">- ms</span>
+          </div>
+
+          <div id="auth-result" class="status-banner status-banner-waiting">
+            <div class="status-banner-title">MENUNGGU PEMINDAIAN</div>
+            <div class="status-banner-desc">Klik Verify Palm atau Inspect 6 Tahap untuk menjalankan pipeline OpenCV.</div>
+          </div>
+
+          <div class="metrics-grid-4">
+            <div class="metric-tile">
+              <span class="metric-label">Line-NCC</span>
+              <strong id="m-iou" class="metric-value mono">-</strong>
+            </div>
+            <div class="metric-tile">
+              <span class="metric-label">ORB Matches</span>
+              <strong id="m-orb" class="metric-value mono">-</strong>
+            </div>
+            <div class="metric-tile">
+              <span class="metric-label">Alignment</span>
+              <strong id="m-shift" class="metric-value mono">-</strong>
+            </div>
+            <div class="metric-tile">
+              <span class="metric-label">Skeleton Px</span>
+              <strong id="m-pixels" class="metric-value mono">-</strong>
+            </div>
+          </div>
+        </article>
+
+        <!-- Cross-Device Web Unlocker (Vault) Card (M01 + L01) -->
+        <article class="card vault-card">
+          <div class="vault-card-top">
+            <div class="vault-icon-tile only-mobile-flex" aria-hidden="true">
+              <img src="/static/assets/icon-laptop.svg" alt="" width="26" height="26" />
+            </div>
+            <h2 class="card-title only-desktop">Cross-Device Web Unlocker (Vault)</h2>
+            <div id="vault-online-pill" class="online-pill">
+              <span class="dot dot-primary"></span>
+              <span id="vault-pill-text">LAPTOP ONLINE</span>
+            </div>
+          </div>
+
+          <h3 class="vault-mobile-heading only-mobile">Laptop Web Vault<br />&amp; Login</h3>
+
+          <div class="vault-session-row">
+            <span class="mono vault-session-label">CONNECTED SESSION</span>
+            <code id="vault-sid-display" class="mono vault-sid-code">Belum ada sesi</code>
+          </div>
+
+          <!-- Locked vs Unlocked Banner -->
+          <div id="vault-state-banner" class="vault-state-pill is-locked">
+            <img id="vault-state-icon" src="/static/assets/icon-lock.svg" alt="" width="16" height="16" />
+            <span id="vault-content">Locked • Buat sesi atau verifikasi telapak tangan</span>
+          </div>
+
+          <!-- Link & Controls -->
+          <div id="vault-link-row" class="vault-link-box" hidden>
+            <span class="vault-link-caption">Link Scanner HP:</span>
+            <a id="vault-link" href="#" target="_blank" rel="noopener" class="mono vault-link-anchor"></a>
+            <button type="button" id="btn-copy-vault-link" class="btn btn-sm btn-outline">Salin</button>
+          </div>
+
+          <!-- Mobile CTA: Scan Palm to Unlock -->
+          <button type="button" id="btn-mobile-scan-unlock" class="btn-hero-scan only-mobile-flex">
+            <img src="/static/assets/icon-scan-dark.svg" alt="" width="22" height="22" />
+            <span>Scan Palm to Unlock</span>
+            <img src="/static/assets/icon-arrow.svg" alt="" width="20" height="20" />
+          </button>
+
+          <!-- Real Vault Session Controls (Create / Re-lock) -->
+          <div class="vault-controls-row">
+            <button type="button" id="btn-create-vault" class="btn btn-primary btn-sm">Buat Sesi Vault</button>
+            <button type="button" id="btn-lock-vault" class="btn btn-outline btn-sm" disabled>Kunci Kembali</button>
+          </div>
+        </article>
+
+        <!-- Mobile Quick Actions ("A little more control") -->
+        <div class="mobile-quick-actions only-mobile">
+          <h2 class="section-subhead">A little more control</h2>
+          <div class="quick-cards-2col">
+            <button type="button" id="btn-open-enroll-mobile" class="quick-action-card">
+              <span class="qa-badge qa-badge-pink">
+                <img src="/static/assets/icon-plus.svg" alt="" width="19" height="19" />
+              </span>
+              <strong>Enroll New Palm</strong>
+              <span>3-Sample Capture</span>
+            </button>
+            <button type="button" id="btn-open-history-mobile" class="quick-action-card">
+              <span class="qa-badge qa-badge-blue">
+                <img src="/static/assets/icon-history.svg" alt="" width="19" height="19" />
+              </span>
+              <strong>Verification History</strong>
+              <span>Your recent activity</span>
+            </button>
+          </div>
+
+          <div class="contactless-info-banner">
+            <img src="/static/assets/icon-shield-dark.svg" alt="" width="22" height="22" />
+            <p>
+              <strong class="mono">100%</strong> Contactless Classical Computer Vision<br />
+              No External Sensor Required
+            </p>
+          </div>
+        </div>
+
+        <!-- Laptop Registered Users Summary Card (L01) -->
+        <article class="card only-desktop-block" id="desktop-users-summary-card">
+          <div class="card-head-row">
+            <h2 class="card-title">User Terdaftar (Pakem Templates)</h2>
+            <button type="button" id="btn-refresh-users" class="btn btn-sm btn-outline">Refresh</button>
+          </div>
+          <ul id="users-summary-list" class="users-summary-list">
+            <li class="hint">Memuat daftar user...</li>
+          </ul>
+        </article>
+      </section>
+    </div>
+
+    <!-- =========================================================
+         VIEW GROUP 2: CV INSPECTOR (M03 / M03b / L02 / L02b)
+         ========================================================= -->
+    <section class="panel-view" id="view-inspector" hidden aria-labelledby="inspector-heading">
+      <div class="mobile-page-header only-mobile">
+        <p id="inspector-eyebrow" class="eyebrow">VERIFICATION RESULT</p>
+        <h1 class="display-title">CV inspector</h1>
+        <p class="header-subtitle">A match you can see.</p>
+      </div>
+
+      <!-- Hero Result Card (Verified / Rejected / Idle) -->
+      <div id="inspector-hero-card" class="inspector-hero is-idle">
+        <div class="inspector-hero-left">
+          <div class="inspector-hero-badge">
+            <img src="/static/assets/icon-verified-shield.svg" alt="" width="25" height="25" />
+            <span id="inspector-hero-status">MENUNGGU VERIFIKASI / INSPECT</span>
+          </div>
+          <div id="inspector-hero-score" class="inspector-hero-score">--.-%</div>
+          <div class="inspector-hero-thresh-row">
+            <span id="inspector-hero-thresh" class="mono">80%</span>
+            <span class="thresh-caption">MIN THRESHOLD</span>
+          </div>
+          <p id="inspector-hero-meta" class="inspector-hero-meta">
+            Jalankan Inspect 6 Tahap atau Verify Palm untuk melihat skor &amp; status Vault.
+          </p>
+        </div>
+
+        <div class="inspector-hero-right">
+          <div id="inspector-hero-latency" class="inspector-hero-latency">--.-</div>
+          <div class="inspector-hero-latency-label">ms · processing</div>
+          <div id="inspector-rejected-actions" class="rejected-cta-row" hidden>
+            <button type="button" id="btn-retry-scan" class="btn btn-primary btn-sm">Coba Scan Ulang</button>
+            <button type="button" id="btn-tune-threshold" class="btn btn-outline btn-sm">Atur Threshold</button>
           </div>
         </div>
       </div>
 
-      <div class="button-row">
-        <button id="btn-start-cam" class="btn btn-secondary">Mulai Webcam</button>
-        <button id="btn-stop-cam" class="btn btn-secondary" disabled>Matikan Webcam</button>
-        <button id="btn-snap" class="btn btn-info" disabled>Bekukan Snapshot</button>
-        <label class="btn btn-secondary file-label">
-          Kamera HP (Native)
-          <input type="file" id="native-camera-input" accept="image/*" capture="environment" hidden />
-        </label>
-        <label class="btn btn-secondary file-label">
-          Upload Gambar
-          <input type="file" id="file-input" accept="image/png,image/jpeg,image/webp" hidden />
-        </label>
-        <span id="source-indicator" class="hint">Sumber: belum dipilih</span>
+      <!-- 4 Metric Cards -->
+      <div class="inspector-metrics-row">
+        <div class="metric-card">
+          <span class="metric-label">Line-NCC</span>
+          <strong id="ins-m-ncc" class="metric-value mono">-</strong>
+        </div>
+        <div class="metric-card">
+          <span class="metric-label">ORB Matches</span>
+          <strong id="ins-m-orb" class="metric-value mono">-</strong>
+        </div>
+        <div class="metric-card">
+          <span class="metric-label">Alignment</span>
+          <strong id="ins-m-align" class="metric-value mono">-</strong>
+        </div>
+        <div class="metric-card">
+          <span class="metric-label">Skeleton</span>
+          <strong id="ins-m-skel" class="metric-value mono">-</strong>
+        </div>
       </div>
 
-      <div class="form-grid">
-        <label>
-          User ID (untuk Enroll / Verify 1:1)
-          <input type="text" id="user-id" placeholder="mis. fathan (kosongkan untuk 1:N)" />
-        </label>
-        <label>
-          Display Name (Enroll)
-          <input type="text" id="display-name" placeholder="mis. Fathan Ridho" />
-        </label>
-        <label>
-          Crop Mode (Tahap 0)
-          <select id="crop-mode">
-            <option value="mediapipe" selected>mediapipe (21 Landmarks AI + OpenCV 1-6)</option>
-            <option value="auto_palm">auto_palm (Deteksi Sela Jari + Rotasi)</option>
-            <option value="center_square">center_square (75% tengah)</option>
-            <option value="full">full (gambar sudah ROI)</option>
-          </select>
-        </label>
-        <label>
-          Matcher Mode (Tahap 6)
-          <select id="matcher-mode">
-            <option value="line_ncc" selected>line_ncc (Soft Line Alignment Multi-Skala/Rotasi)</option>
-            <option value="hybrid">hybrid (70% Line NCC + 30% ORB)</option>
-            <option value="dilated_iou">dilated_iou (Skeleton Toleran)</option>
-            <option value="orb">orb (Keypoint ORB CLAHE)</option>
-          </select>
-        </label>
-        <label>
-          Vault Session ID (opsional)
-          <input type="text" id="session-id-input" placeholder="tempel session_id" />
-        </label>
+      <!-- White-Box CV Pipeline (10 Stages: 0..5b + Template + Overlay + ORB) -->
+      <div class="pipeline-section-header">
+        <h2 id="inspector-heading" class="section-subhead">White-Box CV Pipeline (Stage 0–6 + Template &amp; Overlay)</h2>
+        <p class="header-subtitle">Every step, out in the open · 256×256 Skeletonization &amp; Template Comparison</p>
       </div>
 
-      <div class="tuning-grid">
-        <label>
-          Threshold Skor: <strong id="threshold-val">80%</strong>
-          <input type="range" id="threshold" min="40" max="95" value="80" />
-        </label>
-        <label>
-          Dilation Tolerance (px): <strong id="dilation-val">9</strong>
-          <input type="range" id="dilation-ksize" min="1" max="17" step="2" value="9" />
-        </label>
-        <label>
-          Shift Alignment (±px): <strong id="shift-val">12</strong>
-          <input type="range" id="shift-range" min="0" max="20" step="2" value="12" />
-        </label>
-        <label>
-          Adaptive Block Size: <strong id="block-val">25</strong>
-          <input type="range" id="block-size" min="11" max="45" step="2" value="25" />
-        </label>
-        <label>
-          Adaptive C (Sensitivitas): <strong id="c-val">9</strong>
-          <input type="range" id="adaptive-c" min="3" max="18" step="1" value="9" />
-        </label>
-        <label>
-          Min Komponen Px (Hapus Noise): <strong id="mincomp-val">45</strong>
-          <input type="range" id="min-comp" min="0" max="100" step="5" value="45" />
-        </label>
-        <label>
-          CLAHE Clip Limit: <strong id="clahe-val">1.5</strong>
-          <input type="range" id="clahe-clip" min="1.0" max="4.0" step="0.5" value="1.5" />
-        </label>
-        <label class="checkbox-label">
-          <input type="checkbox" id="use-blackhat" checked />
-          Morphological Black-Hat (cahaya ekstrem)
-        </label>
-        <label class="checkbox-label">
-          <input type="checkbox" id="use-snapshot" />
-          Pakai Snapshot Terakhir (uji ulang slider)
-        </label>
+      <div class="stages-carousel" id="stages-grid">
+        <article class="stage-card">
+          <div class="stage-thumb stage-thumb-dark">
+            <img id="img-s0" src="/static/assets/hand-outline.svg" alt="Stage 0 Finger-Valley ROI" />
+          </div>
+          <span class="stage-num mono">STAGE 00</span>
+          <h3>Finger-Valley ROI</h3>
+          <p class="stage-desc">21 Landmarks AI / Sela Jari</p>
+        </article>
+        <article class="stage-card">
+          <div class="stage-thumb">
+            <img id="img-s1" src="/static/assets/stage-1.svg" alt="Stage 1 Green Channel" />
+          </div>
+          <span class="stage-num mono">STAGE 01</span>
+          <h3>Green Channel</h3>
+          <p class="stage-desc">Kanal Hijau (Kontras Pembuluh)</p>
+        </article>
+        <article class="stage-card">
+          <div class="stage-thumb">
+            <img id="img-s2" src="/static/assets/stage-2.svg" alt="Stage 2 256x256 Resize" />
+          </div>
+          <span class="stage-num mono">STAGE 02</span>
+          <h3>256×256 Resize</h3>
+          <p class="stage-desc">Normalisasi Bilinear 256×256</p>
+        </article>
+        <article class="stage-card">
+          <div class="stage-thumb">
+            <img id="img-s3" src="/static/assets/stage-3.svg" alt="Stage 3 CLAHE + Black-Hat" />
+          </div>
+          <span class="stage-num mono">STAGE 03</span>
+          <h3>CLAHE + Black-Hat</h3>
+          <p class="stage-desc">CLAHE + Median / Black-Hat</p>
+        </article>
+        <article class="stage-card">
+          <div class="stage-thumb stage-thumb-dark">
+            <img id="img-s4" src="/static/assets/stage-4.svg" alt="Stage 4 Adaptive Binary" />
+          </div>
+          <span class="stage-num mono">STAGE 04</span>
+          <h3>Adaptive Binary</h3>
+          <p class="stage-desc">Adaptive Gaussian Threshold</p>
+        </article>
+        <article class="stage-card">
+          <div class="stage-thumb stage-thumb-dark">
+            <img id="img-s5a" src="/static/assets/stage-5.svg" alt="Stage 5a Morfologi Clean" />
+          </div>
+          <span class="stage-num mono">STAGE 05A</span>
+          <h3>Morfologi Clean</h3>
+          <p class="stage-desc">Opening/Closing &amp; Hapus Noise</p>
+        </article>
+        <article class="stage-card">
+          <div class="stage-thumb stage-thumb-dark">
+            <img id="img-s5b" src="/static/assets/stage-5.svg" alt="Stage 5b 1-px Skeleton" />
+          </div>
+          <span class="stage-num mono">STAGE 05B</span>
+          <h3>1-px Skeleton</h3>
+          <p class="stage-desc">Zhang-Suen Thinning 1-px</p>
+        </article>
+        <article class="stage-card">
+          <div class="stage-thumb stage-thumb-dark">
+            <img id="img-tmpl" src="/static/assets/stage-6.svg" alt="Template Database" />
+          </div>
+          <span class="stage-num mono">TEMPLATE DB</span>
+          <h3>Template Database</h3>
+          <p class="stage-desc">Sampel Terbaik Tersimpan</p>
+        </article>
+        <article class="stage-card">
+          <div class="stage-thumb stage-thumb-dark">
+            <img id="img-overlay" src="/static/assets/stage-6.svg" alt="Alignment Overlay" />
+          </div>
+          <span class="stage-num mono">ALIGNMENT</span>
+          <h3>Alignment Overlay</h3>
+          <p class="stage-desc">Cyan Probe vs Ungu Template</p>
+        </article>
+        <article class="stage-card">
+          <div class="stage-thumb stage-thumb-dark">
+            <img id="img-orb" src="/static/assets/stage-6.svg" alt="ORB Keypoints" />
+          </div>
+          <span class="stage-num mono">ORB MATCH</span>
+          <h3>ORB Keypoints</h3>
+          <p class="stage-desc">Good Keypoint Matches</p>
+        </article>
       </div>
-
-      <div class="button-row actions">
-        <button id="btn-inspect" class="btn btn-info">Inspect 6 Tahap</button>
-        <button id="btn-enroll" class="btn btn-primary">Enroll Sampel (1/3: Normal)</button>
-        <button id="btn-enroll-reset" class="btn btn-secondary">Reset Enroll</button>
-        <button id="btn-verify" class="btn btn-success">Verify Palm</button>
-      </div>
-      <p id="enroll-wizard-hint" class="hint" style="margin:8px 0 0;">
-        Multi-Sampel: ambil hingga 3 sampel (1: Normal, 2: Agak Miring, 3: Jarak Berbeda).
-      </p>
-      <p id="error-banner" class="error-banner" hidden></p>
+      <p class="swipe-hint only-mobile">Swipe to inspect all stages →</p>
     </section>
 
-    <!-- LAYAR 3: DASHBOARD ACCESS & VAULT -->
-    <section class="card" id="screen-dashboard">
-      <div class="card-header">
-        <h2>Layar 3 — Dashboard Access &amp; Vault</h2>
-        <span id="latency-badge" class="pill pill-neutral">- ms</span>
+    <!-- =========================================================
+         VIEW GROUP 3: CALIBRATION & PAKEM SETTINGS (M04 / L03)
+         ========================================================= -->
+    <section class="panel-view" id="view-settings" hidden aria-labelledby="settings-heading">
+      <div class="mobile-page-header only-mobile">
+        <p class="eyebrow">PAKEM CV CALIBRATION</p>
+        <h1 class="display-title">Make it yours</h1>
+        <p class="header-subtitle">Settingan Pakem &amp; Templates</p>
       </div>
 
-      <div id="auth-result" class="auth-box auth-idle">
-        <div class="auth-status">MENUNGGU PEMINDAIAN</div>
-        <div class="auth-meta">Jalankan Inspect, Enroll, atau Verify untuk melihat hasil.</div>
+      <div class="settings-layout">
+        <!-- Left: Pakem Tuning Studio -->
+        <article class="card pakem-studio-card">
+          <h2 id="settings-heading" class="section-display-title only-desktop">
+            Settingan Pakem Palm Recognition (7 Slider + 2 Dropdown + 2 Opsi)
+          </h2>
+
+          <!-- Identity & Vault Session Inputs -->
+          <div class="form-row-3">
+            <div class="field">
+              <label for="user-id">User ID (Enroll / Verify 1:1)</label>
+              <input
+                type="text"
+                id="user-id"
+                name="user_id"
+                placeholder="mis. fathan (kosongkan untuk 1:N)"
+                autocorrect="off"
+                autocapitalize="none"
+                spellcheck="false"
+              />
+            </div>
+            <div class="field">
+              <label for="display-name">Display Name (Enroll)</label>
+              <input
+                type="text"
+                id="display-name"
+                name="display_name"
+                placeholder="mis. Fathan Ridho"
+              />
+            </div>
+            <div class="field">
+              <label for="session-id-input">Vault Session ID (opsional)</label>
+              <input
+                type="text"
+                id="session-id-input"
+                name="session_id"
+                class="mono"
+                placeholder="tempel session_id"
+                autocorrect="off"
+                autocapitalize="none"
+                spellcheck="false"
+              />
+            </div>
+          </div>
+
+          <!-- 2 Pipeline Mode Dropdowns -->
+          <div class="form-row-2">
+            <div class="dropdown-card">
+              <label for="crop-mode">Crop Mode (Tahap 0)</label>
+              <select id="crop-mode" name="crop_mode">
+                <option value="mediapipe" selected>mediapipe (21 Landmarks AI + OpenCV 1-6)</option>
+                <option value="auto_palm">auto_palm (Deteksi Sela Jari + Rotasi)</option>
+                <option value="center_square">center_square (75% tengah)</option>
+                <option value="full">full (gambar sudah ROI)</option>
+              </select>
+            </div>
+            <div class="dropdown-card">
+              <label for="matcher-mode">Matcher Mode (Tahap 6)</label>
+              <select id="matcher-mode" name="matcher_mode">
+                <option value="line_ncc" selected>line_ncc (Soft Line Alignment Multi-Skala/Rotasi)</option>
+                <option value="hybrid">hybrid (70% Line NCC + 30% ORB)</option>
+                <option value="dilated_iou">dilated_iou (Skeleton Toleran)</option>
+                <option value="orb">orb (Keypoint ORB CLAHE)</option>
+              </select>
+            </div>
+          </div>
+
+          <!-- Primary Slider: Threshold Skor (Always visible on Mobile & Laptop) -->
+          <div class="slider-card slider-card-primary">
+            <div class="slider-card-head">
+              <label for="threshold">Threshold Skor</label>
+              <output id="threshold-val" for="threshold" class="slider-value mono">80%</output>
+            </div>
+            <div class="slider-ctrl-row">
+              <button type="button" class="step-btn" data-step-target="threshold" data-step-dir="-1" aria-label="Kurangi Threshold Skor">-</button>
+              <input type="range" id="threshold" min="40" max="95" step="5" value="80" data-suffix="%" />
+              <button type="button" class="step-btn" data-step-target="threshold" data-step-dir="1" aria-label="Tambah Threshold Skor">+</button>
+            </div>
+            <div class="slider-bounds mono">
+              <span>40% · relaxed</span>
+              <span>95% · strict</span>
+            </div>
+          </div>
+
+          <!-- Accordion for 6 Advanced CV Sliders + 2 Checkboxes -->
+          <details class="adv-accordion" id="adv-accordion" open>
+            <summary class="adv-summary">
+              <span>Advanced CV Tuning (6 Slider + 2 Opsi)</span>
+            </summary>
+            <div class="adv-body">
+              <div class="sliders-grid">
+                <div class="slider-card">
+                  <div class="slider-card-head">
+                    <label for="dilation-ksize">Dilation Tolerance (px)</label>
+                    <output id="dilation-val" for="dilation-ksize" class="slider-value mono">9</output>
+                  </div>
+                  <div class="slider-ctrl-row">
+                    <button type="button" class="step-btn" data-step-target="dilation-ksize" data-step-dir="-1" aria-label="Kurangi Dilation Tolerance">-</button>
+                    <input type="range" id="dilation-ksize" min="1" max="17" step="2" value="9" />
+                    <button type="button" class="step-btn" data-step-target="dilation-ksize" data-step-dir="1" aria-label="Tambah Dilation Tolerance">+</button>
+                  </div>
+                  <div class="slider-bounds mono"><span>1 px</span><span>17 px</span></div>
+                </div>
+
+                <div class="slider-card">
+                  <div class="slider-card-head">
+                    <label for="shift-range">Shift Alignment (±px)</label>
+                    <output id="shift-val" for="shift-range" class="slider-value mono">12</output>
+                  </div>
+                  <div class="slider-ctrl-row">
+                    <button type="button" class="step-btn" data-step-target="shift-range" data-step-dir="-1" aria-label="Kurangi Shift Alignment">-</button>
+                    <input type="range" id="shift-range" min="0" max="20" step="2" value="12" />
+                    <button type="button" class="step-btn" data-step-target="shift-range" data-step-dir="1" aria-label="Tambah Shift Alignment">+</button>
+                  </div>
+                  <div class="slider-bounds mono"><span>0 px</span><span>±20 px</span></div>
+                </div>
+
+                <div class="slider-card">
+                  <div class="slider-card-head">
+                    <label for="block-size">Adaptive Block Size</label>
+                    <output id="block-val" for="block-size" class="slider-value mono">25</output>
+                  </div>
+                  <div class="slider-ctrl-row">
+                    <button type="button" class="step-btn" data-step-target="block-size" data-step-dir="-1" aria-label="Kurangi Adaptive Block Size">-</button>
+                    <input type="range" id="block-size" min="11" max="45" step="2" value="25" />
+                    <button type="button" class="step-btn" data-step-target="block-size" data-step-dir="1" aria-label="Tambah Adaptive Block Size">+</button>
+                  </div>
+                  <div class="slider-bounds mono"><span>11</span><span>45</span></div>
+                </div>
+
+                <div class="slider-card">
+                  <div class="slider-card-head">
+                    <label for="adaptive-c">Adaptive C (Sensitivitas)</label>
+                    <output id="c-val" for="adaptive-c" class="slider-value mono">9</output>
+                  </div>
+                  <div class="slider-ctrl-row">
+                    <button type="button" class="step-btn" data-step-target="adaptive-c" data-step-dir="-1" aria-label="Kurangi Adaptive C">-</button>
+                    <input type="range" id="adaptive-c" min="3" max="18" step="1" value="9" />
+                    <button type="button" class="step-btn" data-step-target="adaptive-c" data-step-dir="1" aria-label="Tambah Adaptive C">+</button>
+                  </div>
+                  <div class="slider-bounds mono"><span>3 · sensitif</span><span>18 · halus</span></div>
+                </div>
+
+                <div class="slider-card">
+                  <div class="slider-card-head">
+                    <label for="min-comp">Min Komponen Px (Hapus Noise)</label>
+                    <output id="mincomp-val" for="min-comp" class="slider-value mono">45</output>
+                  </div>
+                  <div class="slider-ctrl-row">
+                    <button type="button" class="step-btn" data-step-target="min-comp" data-step-dir="-1" aria-label="Kurangi Min Komponen Px">-</button>
+                    <input type="range" id="min-comp" min="0" max="100" step="5" value="45" />
+                    <button type="button" class="step-btn" data-step-target="min-comp" data-step-dir="1" aria-label="Tambah Min Komponen Px">+</button>
+                  </div>
+                  <div class="slider-bounds mono"><span>0 px</span><span>100 px</span></div>
+                </div>
+
+                <div class="slider-card">
+                  <div class="slider-card-head">
+                    <label for="clahe-clip">CLAHE Clip Limit</label>
+                    <output id="clahe-val" for="clahe-clip" class="slider-value mono">1.5</output>
+                  </div>
+                  <div class="slider-ctrl-row">
+                    <button type="button" class="step-btn" data-step-target="clahe-clip" data-step-dir="-1" aria-label="Kurangi CLAHE Clip Limit">-</button>
+                    <input type="range" id="clahe-clip" min="1.0" max="4.0" step="0.5" value="1.5" />
+                    <button type="button" class="step-btn" data-step-target="clahe-clip" data-step-dir="1" aria-label="Tambah CLAHE Clip Limit">+</button>
+                  </div>
+                  <div class="slider-bounds mono"><span>1.0</span><span>4.0</span></div>
+                </div>
+              </div>
+
+              <div class="settings-checkboxes">
+                <label class="checkbox-card" for="use-blackhat">
+                  <input type="checkbox" id="use-blackhat" data-sync="use-blackhat" checked />
+                  <span>Morphological Black-Hat (cahaya ekstrem)</span>
+                </label>
+                <label class="checkbox-card" for="use-snapshot">
+                  <input type="checkbox" id="use-snapshot" data-sync="use-snapshot" />
+                  <span>Pakai Snapshot Terakhir (uji ulang slider)</span>
+                </label>
+              </div>
+            </div>
+          </details>
+
+          <!-- Settings Action Bar -->
+          <div class="pakem-action-row">
+            <button type="button" class="btn btn-outline-primary" data-proxy-click="btn-inspect">Inspect 6 Tahap</button>
+            <button type="button" class="btn btn-outline-primary" data-proxy-click="btn-enroll" data-enroll-label>Enroll Sampel (1/3: Posisi Normal)</button>
+            <button type="button" class="btn btn-outline" data-proxy-click="btn-enroll-reset">Reset Enroll</button>
+            <button type="button" class="btn btn-primary" data-proxy-click="btn-verify">Verify Palm</button>
+          </div>
+          <p class="progress-caption" data-enroll-hint>Progres 'user': 0/3 sampel tersimpan.</p>
+        </article>
+
+        <!-- Right: Registered Palm Templates Panel -->
+        <aside class="card templates-panel" aria-labelledby="templates-heading">
+          <div class="card-head-row">
+            <h2 id="templates-heading" class="card-title">Registered Palm Templates</h2>
+            <span id="templates-count-badge" class="pill-badge pill-badge-primary mono">0/3</span>
+          </div>
+
+          <ul id="users-list" class="template-users-list">
+            <li class="hint">Belum ada user terdaftar.</li>
+          </ul>
+
+          <button type="button" id="btn-reenroll-all" class="btn btn-primary btn-full">
+            Re-enroll All Samples
+          </button>
+        </aside>
       </div>
+    </section>
 
-      <div class="metrics-row" id="match-metrics">
-        <div><span>Line NCC / IoU</span><strong id="m-iou">-</strong></div>
-        <div><span>ORB Score</span><strong id="m-orb">-</strong></div>
-        <div><span>Align (dx,dy,°)</span><strong id="m-shift">-</strong></div>
-        <div><span>Skeleton Px</span><strong id="m-pixels">-</strong></div>
-      </div>
-
-      <hr class="divider" />
-
-      <div class="vault-section">
-        <div class="card-header">
-          <h3>Cross-Device Web Unlocker (Vault)</h3>
-          <span id="vault-pill" class="pill pill-neutral">Belum ada sesi</span>
+    <!-- =========================================================
+         VIEW GROUP 4: ENROLL WIZARD & VERIFICATION HISTORY (M05 + M06 / L04)
+         ========================================================= -->
+    <div class="enroll-history-grid" id="view-enroll-history" hidden>
+      <!-- Enroll 3-Sampel Wizard (M05 + L04 left) -->
+      <section class="card enroll-wizard-panel" id="panel-enroll" aria-labelledby="enroll-heading">
+        <div class="mobile-page-header only-mobile">
+          <p class="eyebrow">MULTI-SAMPLE ENROLLMENT</p>
+          <h1 class="display-title">Enroll Palm</h1>
+          <p class="header-subtitle">3 pose: Normal, Miring, Jarak Berbeda</p>
         </div>
-        <div class="button-row">
-          <button id="btn-create-vault" class="btn btn-primary">Buat Sesi Vault</button>
-          <button id="btn-lock-vault" class="btn btn-secondary" disabled>Kunci Kembali</button>
+
+        <h2 id="enroll-heading" class="section-display-title only-desktop">Enroll 3-Sampel Wizard</h2>
+
+        <div class="enroll-user-summary">
+          <strong id="enroll-uid-display">Belum ada User ID</strong>
+          <span class="progress-caption" data-enroll-hint>Isi User ID di Calibration &amp; Pakem lalu mulai 3 pose.</span>
         </div>
-        <div id="vault-info" class="vault-info" hidden>
-          <p>Session ID: <code id="vault-sid"></code></p>
-          <p>Link Scanner HP/Tab lain: <a id="vault-link" href="#" target="_blank"></a></p>
-          <div id="vault-content" class="vault-locked">
-            🔒 Vault Terkunci — Verifikasi telapak tangan dengan Session ID di atas untuk membuka.
+
+        <div class="pose-steps-row" id="enroll-pose-pills">
+          <span class="pose-pill is-current" data-pose="0">1. Posisi Normal</span>
+          <span class="pose-pill" data-pose="1">2. Agak Miring</span>
+          <span class="pose-pill" data-pose="2">3. Jarak Berbeda</span>
+        </div>
+
+        <div class="enroll-viewfinder-preview" id="enroll-preview-box">
+          <img id="enroll-live-img" alt="Preview enroll telapak tangan" hidden />
+          <div class="palm-guide-artwork palm-guide-compact" id="enroll-guide-art" aria-hidden="true">
+            <img class="hand-outline" src="/static/assets/hand-outline.svg" alt="" width="203" height="289" />
+            <img class="palm-creases" src="/static/assets/palm-creases.svg" alt="" width="88" height="83" />
+            <img class="valley-markers" src="/static/assets/valley-markers.svg" alt="" width="93" height="47" />
+          </div>
+          <span class="enroll-vf-caption">Posisikan telapak di ROI · Crop: <span id="enroll-crop-label" class="mono">mediapipe</span></span>
+        </div>
+
+        <div class="enroll-source-row">
+          <button type="button" class="btn btn-outline btn-sm" id="btn-enroll-goto-scan">Buka Kamera / Upload Foto</button>
+          <label class="btn btn-outline btn-sm file-label" for="file-input">Pilih Foto Langsung</label>
+        </div>
+
+        <div class="enroll-cta-stack">
+          <button type="button" class="btn btn-primary btn-full" data-proxy-click="btn-enroll" data-enroll-label>
+            Enroll Sampel (1/3: Posisi Normal)
+          </button>
+          <div class="enroll-secondary-row">
+            <button type="button" class="btn btn-outline" data-proxy-click="btn-enroll-reset">Reset Enroll</button>
+            <button type="button" class="btn btn-outline-primary" data-proxy-click="btn-verify">Verify Palm</button>
           </div>
         </div>
-      </div>
+      </section>
 
-      <hr class="divider" />
-
-      <div>
-        <div class="card-header">
-          <h3>User Terdaftar</h3>
-          <button id="btn-refresh-users" class="btn btn-small btn-secondary">Refresh</button>
+      <!-- Verification History & Audit Log (M06 + L04 right) -->
+      <section class="card history-panel" id="panel-history" aria-labelledby="history-heading">
+        <div class="mobile-page-header only-mobile">
+          <p class="eyebrow">AUDIT LOG</p>
+          <h1 class="display-title">History</h1>
+          <p class="header-subtitle">Riwayat verifikasi &amp; aktivitas vault</p>
         </div>
-        <ul id="users-list" class="users-list"></ul>
-      </div>
-    </section>
+
+        <div class="card-head-row">
+          <h2 id="history-heading" class="card-title only-desktop">Verification History &amp; Audit Log</h2>
+          <button type="button" id="btn-clear-history" class="btn btn-sm btn-outline">Bersihkan</button>
+        </div>
+
+        <ul id="history-list" class="history-list">
+          <li class="hint">Belum ada riwayat verifikasi pada sesi browser ini.</li>
+        </ul>
+
+        <button type="button" id="btn-history-back-home" class="btn btn-primary btn-full only-mobile">
+          Kembali ke Vault Hub
+        </button>
+      </section>
+    </div>
   </main>
 
-  <!-- LAYAR 2: CV PIPELINE INSPECTOR -->
-  <section class="card inspector-card" id="screen-inspector">
-    <div class="card-header">
-      <h2>Layar 2 — CV Pipeline Inspector (Materi 1–4, 6–7)</h2>
-      <span class="hint">256×256 Skeletonization &amp; Template Comparison</span>
-    </div>
-    <div class="stages-grid" id="stages-grid">
-      <div class="stage-item"><h4>0. Auto-ROI (MediaPipe / Sela Jari)</h4><img id="img-s0" alt="Stage 0" /></div>
-      <div class="stage-item"><h4>1. Green Channel (M1)</h4><img id="img-s1" alt="Stage 1" /></div>
-      <div class="stage-item"><h4>2. ROI 256×256 Bilinear (M4)</h4><img id="img-s2" alt="Stage 2" /></div>
-      <div class="stage-item"><h4>3. CLAHE + Median 5×5 (M2/M3)</h4><img id="img-s3" alt="Stage 3" /></div>
-      <div class="stage-item"><h4>4. Adaptive Gaussian (M7)</h4><img id="img-s4" alt="Stage 4" /></div>
-      <div class="stage-item"><h4>5a. Morfologi Clean (M6)</h4><img id="img-s5a" alt="Stage 5a" /></div>
-      <div class="stage-item"><h4>5b. Skeleton 1 px (M6)</h4><img id="img-s5b" alt="Stage 5b" /></div>
-      <div class="stage-item"><h4>Template Database (Verify)</h4><img id="img-tmpl" alt="Stored Template" /></div>
-      <div class="stage-item"><h4>Overlay Alignment (Cyan=Probe, Ungu=Tmpl, Putih=Cocok)</h4><img id="img-overlay" alt="Alignment Overlay" /></div>
-      <div class="stage-item"><h4>ORB Keypoint Matches (Bab 6)</h4><img id="img-orb" alt="ORB Matches" /></div>
-    </div>
-  </section>
+  <!-- MOBILE BOTTOM NAVIGATION (M01-M06) -->
+  <nav class="mobile-bottom-nav" aria-label="Navigasi utama mobile">
+    <button type="button" class="bottom-tab is-active" data-mobile-tab="home" aria-current="page">
+      <span class="tab-pill-bg">
+        <img class="tab-icon-idle" src="/static/assets/icon-home.svg" alt="" width="22" height="22" />
+        <img class="tab-icon-active" src="/static/assets/icon-home-active.svg" alt="" width="22" height="22" />
+      </span>
+      <span class="tab-label">Home</span>
+    </button>
+    <button type="button" class="bottom-tab" data-mobile-tab="scan">
+      <span class="tab-pill-bg">
+        <img class="tab-icon-idle" src="/static/assets/icon-scan.svg" alt="" width="22" height="22" />
+        <img class="tab-icon-active" src="/static/assets/icon-scan-active.svg" alt="" width="22" height="22" />
+      </span>
+      <span class="tab-label">Scan</span>
+    </button>
+    <button type="button" class="bottom-tab" data-mobile-tab="inspector">
+      <span class="tab-pill-bg">
+        <img class="tab-icon-idle" src="/static/assets/icon-inspector.svg" alt="" width="22" height="22" />
+        <img class="tab-icon-active" src="/static/assets/icon-inspector-active.svg" alt="" width="22" height="22" />
+      </span>
+      <span class="tab-label">Inspector</span>
+    </button>
+    <button type="button" class="bottom-tab" data-mobile-tab="settings">
+      <span class="tab-pill-bg">
+        <img class="tab-icon-idle" src="/static/assets/icon-settings.svg" alt="" width="22" height="22" />
+        <img class="tab-icon-active" src="/static/assets/icon-settings-active.svg" alt="" width="22" height="22" />
+      </span>
+      <span class="tab-label">Settings</span>
+    </button>
+  </nav>
 
   <canvas id="capture-canvas" width="256" height="256" hidden></canvas>
   <script src="/static/app.js"></script>
